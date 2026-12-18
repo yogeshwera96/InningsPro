@@ -1,11 +1,6 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Drawer } from 'expo-router/drawer';
-import {
-  DrawerContentComponentProps,
-  DrawerContentScrollView,
-  DrawerItemList,
-} from '@react-navigation/drawer';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Avatar } from '@/components/ui/Avatar';
@@ -13,7 +8,11 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useThemeColors } from '@/store/useThemeStore';
 import { Radii, Spacing, Typography } from '@/theme/tokens';
 
-function CustomDrawerContent(props: DrawerContentComponentProps) {
+type ExpoDrawerContentProps = Parameters<
+  NonNullable<React.ComponentProps<typeof Drawer>['drawerContent']>
+>[0];
+
+function CustomDrawerContent(props: ExpoDrawerContentProps) {
   const colors = useThemeColors();
   const { profile, user, signOut } = useAuthStore();
 
@@ -50,13 +49,37 @@ function CustomDrawerContent(props: DrawerContentComponentProps) {
         </View>
       </View>
 
-      <DrawerContentScrollView
-        {...props}
+      <ScrollView
         contentContainerStyle={styles.scrollList}
         showsVerticalScrollIndicator={false}
       >
-        <DrawerItemList {...props} />
-      </DrawerContentScrollView>
+        {props.state.routes.map((route, index) => {
+          const isFocused = props.state.index === index;
+          const descriptor = props.descriptors[route.key];
+          const options = descriptor?.options ?? {};
+          const label =
+            typeof options.drawerLabel === 'string'
+              ? options.drawerLabel
+              : (options.title ?? route.name);
+          const color = isFocused ? colors.primary : colors.textSecondary;
+
+          return (
+            <Pressable
+              key={route.key}
+              onPress={() => props.navigation.navigate(route.name)}
+              style={[
+                styles.drawerItem,
+                isFocused && { backgroundColor: colors.primaryLight },
+              ]}
+            >
+              {typeof options.drawerIcon === 'function'
+                ? options.drawerIcon({ focused: isFocused, color, size: 20 })
+                : null}
+              <Text style={[styles.drawerItemLabel, { color }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       <View style={[styles.footer, { borderTopColor: colors.border }]}>
         <Pressable onPress={handleLogout} style={styles.logoutBtn}>
@@ -83,9 +106,7 @@ export default function DrawerLayout() {
 
   return (
     <Drawer
-      drawerContent={(props) => (
-        <CustomDrawerContent {...(props as unknown as DrawerContentComponentProps)} />
-      )}
+      drawerContent={(props) => <CustomDrawerContent {...props} />}
       screenOptions={{
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
@@ -206,6 +227,20 @@ const styles = StyleSheet.create({
   },
   scrollList: {
     paddingTop: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
+  },
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radii.md,
+    marginBottom: 2,
+  },
+  drawerItemLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: Spacing.md,
   },
   footer: {
     borderTopWidth: 1,
